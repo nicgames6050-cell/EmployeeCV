@@ -82,10 +82,8 @@ let timerInterval;
 
 // QR SCANNER
 function onScanSuccess(decodedText) {
-    if(decodedText === "280110220"){
-        document.getElementById("reader").classList.add("hidden");
-        document.getElementById("clockInSection").classList.remove("hidden");
-        startCamera();
+    alert("Scanned: " + decodedText);
+}
     } else {
         alert("Invalid QR Code");
     }
@@ -197,3 +195,4 @@ function clockOut(){
 
 </body>
 </html>
+
