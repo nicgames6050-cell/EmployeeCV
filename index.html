@@ -2,8 +2,10 @@
 <html>
 <head>
 <meta charset="UTF-8">
-<title>QR Clock System</title>
-<script src="https://unpkg.com/html5-qrcode"></script>
+<title>QR Photo Clock System</title>
+
+<script src="https://cdn.jsdelivr.net/npm/jsqr/dist/jsQR.js"></script>
+
 <style>
 body{
     font-family: Arial;
@@ -32,22 +34,27 @@ input, button{
 
 <div class="container">
 
-<h2>Scan QR Code</h2>
-<div id="reader" style="width:300px;margin:auto;"></div>
+<h2>Take Photo of QR Code</h2>
 
-<!-- CLOCK IN -->
+<video id="qrVideo" width="300" autoplay></video><br>
+<button onclick="captureQR()">Capture QR</button>
+<canvas id="qrCanvas" width="300" height="300" class="hidden"></canvas>
+
+<!-- CLOCK IN SECTION -->
 <div id="clockInSection" class="hidden">
     <h2>Clock In</h2>
+
     <video id="video" width="250" autoplay></video><br>
-    <button onclick="takePhoto()">Take Photo</button>
+    <button onclick="takePhoto()">Take Selfie</button>
     <canvas id="canvas" width="250" height="200" class="hidden"></canvas>
+
     <br>
     <input type="text" id="nameInput" placeholder="Enter Name">
     <br>
     <button onclick="clockIn()">Clock In</button>
 </div>
 
-<!-- WORKING -->
+<!-- WORKING SECTION -->
 <div id="workingSection" class="hidden">
     <h2>Clocked In</h2>
     <div id="timer">00:00:00</div>
@@ -80,21 +87,45 @@ let base64Photo = "";
 let startTime;
 let timerInterval;
 
-// QR SCANNER
-function onScanSuccess(decodedText) {
-    alert("Scanned: " + decodedText);
-}
+// START QR CAMERA
+navigator.mediaDevices.getUserMedia({
+    video: { facingMode: "environment" }
+})
+.then(stream => {
+    document.getElementById("qrVideo").srcObject = stream;
+});
+
+// CAPTURE QR IMAGE
+function captureQR(){
+    const video = document.getElementById("qrVideo");
+    const canvas = document.getElementById("qrCanvas");
+    const context = canvas.getContext("2d");
+
+    context.drawImage(video, 0, 0, canvas.width, canvas.height);
+
+    const imageData = context.getImageData(0, 0, canvas.width, canvas.height);
+
+    const code = jsQR(imageData.data, canvas.width, canvas.height);
+
+    if(code){
+        if(code.data.trim() === "280110220"){
+            alert("QR Verified!");
+
+            document.getElementById("clockInSection").classList.remove("hidden");
+            startSelfieCamera();
+        } else {
+            alert("Invalid QR: " + code.data);
+        }
     } else {
-        alert("Invalid QR Code");
+        alert("No QR detected. Try again.");
     }
 }
 
-new Html5QrcodeScanner("reader", { fps: 10, qrbox: 250 })
-.render(onScanSuccess);
-
-// CAMERA
-function startCamera(){
-    navigator.mediaDevices.getUserMedia({ video: true })
+// SELFIE CAMERA
+function startSelfieCamera(){
+    navigator.mediaDevices.getUserMedia({
+        video: { facingMode: "user" }
+    })
     .then(stream => {
         document.getElementById("video").srcObject = stream;
     });
@@ -106,11 +137,9 @@ function takePhoto(){
     const context = canvas.getContext("2d");
 
     context.drawImage(video, 0, 0, canvas.width, canvas.height);
-
-    // Convert to compressed Base64
     base64Photo = canvas.toDataURL("image/jpeg", 0.6);
 
-    alert("Photo captured!");
+    alert("Selfie captured!");
 }
 
 // CLOCK IN
@@ -123,7 +152,7 @@ function clockIn(){
     }
 
     if(base64Photo === ""){
-        alert("Take photo first");
+        alert("Take selfie first");
         return;
     }
 
@@ -135,7 +164,6 @@ function clockIn(){
         "&entry.1386591367=" + encodedName +
         "&entry.190397188=" + encodedPhoto;
 
-    // Hidden iframe submission
     const iframe = document.createElement("iframe");
     iframe.style.display = "none";
     iframe.src = formURL;
@@ -195,4 +223,3 @@ function clockOut(){
 
 </body>
 </html>
-
