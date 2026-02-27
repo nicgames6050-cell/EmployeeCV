@@ -1,0 +1,199 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="UTF-8">
+<title>QR Clock System</title>
+<script src="https://unpkg.com/html5-qrcode"></script>
+<style>
+body{
+    font-family: Arial;
+    text-align:center;
+    background:#f2f2f2;
+}
+.container{
+    margin-top:40px;
+}
+input, button{
+    padding:10px;
+    margin:10px;
+    font-size:16px;
+}
+.hidden{
+    display:none;
+}
+#timer{
+    font-size:26px;
+    font-weight:bold;
+}
+</style>
+</head>
+
+<body>
+
+<div class="container">
+
+<h2>Scan QR Code</h2>
+<div id="reader" style="width:300px;margin:auto;"></div>
+
+<!-- CLOCK IN -->
+<div id="clockInSection" class="hidden">
+    <h2>Clock In</h2>
+    <video id="video" width="250" autoplay></video><br>
+    <button onclick="takePhoto()">Take Photo</button>
+    <canvas id="canvas" width="250" height="200" class="hidden"></canvas>
+    <br>
+    <input type="text" id="nameInput" placeholder="Enter Name">
+    <br>
+    <button onclick="clockIn()">Clock In</button>
+</div>
+
+<!-- WORKING -->
+<div id="workingSection" class="hidden">
+    <h2>Clocked In</h2>
+    <div id="timer">00:00:00</div>
+
+    <h3>Clock Out</h3>
+    <input type="text" id="clockOutName" placeholder="Enter Name"><br>
+    <input type="password" id="clockOutPassword" placeholder="Enter Password"><br>
+    <button onclick="clockOut()">Clock Out</button>
+</div>
+
+<!-- RESULT -->
+<div id="resultSection" class="hidden">
+    <h2>Shift Complete</h2>
+    <div id="finalTime"></div>
+</div>
+
+</div>
+
+<script>
+
+// USERS
+const users = {
+    "Ethan": "3478",
+    "Jackson": "0714",
+    "Bryson": ["4578","6473"],
+    "Brendan": "1892"
+};
+
+let base64Photo = "";
+let startTime;
+let timerInterval;
+
+// QR SCANNER
+function onScanSuccess(decodedText) {
+    if(decodedText === "280110220"){
+        document.getElementById("reader").classList.add("hidden");
+        document.getElementById("clockInSection").classList.remove("hidden");
+        startCamera();
+    } else {
+        alert("Invalid QR Code");
+    }
+}
+
+new Html5QrcodeScanner("reader", { fps: 10, qrbox: 250 })
+.render(onScanSuccess);
+
+// CAMERA
+function startCamera(){
+    navigator.mediaDevices.getUserMedia({ video: true })
+    .then(stream => {
+        document.getElementById("video").srcObject = stream;
+    });
+}
+
+function takePhoto(){
+    const video = document.getElementById("video");
+    const canvas = document.getElementById("canvas");
+    const context = canvas.getContext("2d");
+
+    context.drawImage(video, 0, 0, canvas.width, canvas.height);
+
+    // Convert to compressed Base64
+    base64Photo = canvas.toDataURL("image/jpeg", 0.6);
+
+    alert("Photo captured!");
+}
+
+// CLOCK IN
+function clockIn(){
+    const name = document.getElementById("nameInput").value;
+
+    if(!users[name]){
+        alert("User not found");
+        return;
+    }
+
+    if(base64Photo === ""){
+        alert("Take photo first");
+        return;
+    }
+
+    const encodedName = encodeURIComponent(name);
+    const encodedPhoto = encodeURIComponent(base64Photo);
+
+    const formURL =
+        "https://docs.google.com/forms/d/e/1FAIpQLSexD0GZ0Nft6YVRThM2YwBZlyxyP1vYirD5Hnwej6WYRf9tow/formResponse?usp=pp_url" +
+        "&entry.1386591367=" + encodedName +
+        "&entry.190397188=" + encodedPhoto;
+
+    // Hidden iframe submission
+    const iframe = document.createElement("iframe");
+    iframe.style.display = "none";
+    iframe.src = formURL;
+    document.body.appendChild(iframe);
+
+    startTime = new Date();
+    timerInterval = setInterval(updateTimer, 1000);
+
+    document.getElementById("clockInSection").classList.add("hidden");
+    document.getElementById("workingSection").classList.remove("hidden");
+}
+
+function updateTimer(){
+    const now = new Date();
+    const diff = new Date(now - startTime);
+    const h = String(diff.getUTCHours()).padStart(2,'0');
+    const m = String(diff.getUTCMinutes()).padStart(2,'0');
+    const s = String(diff.getUTCSeconds()).padStart(2,'0');
+    document.getElementById("timer").innerText = `${h}:${m}:${s}`;
+}
+
+// CLOCK OUT
+function clockOut(){
+    const name = document.getElementById("clockOutName").value;
+    const password = document.getElementById("clockOutPassword").value;
+
+    if(!users[name]){
+        alert("Invalid name");
+        return;
+    }
+
+    if(Array.isArray(users[name])){
+        if(!users[name].includes(password)){
+            alert("Incorrect password");
+            return;
+        }
+    } else {
+        if(users[name] !== password){
+            alert("Incorrect password");
+            return;
+        }
+    }
+
+    clearInterval(timerInterval);
+
+    const now = new Date();
+    const diff = new Date(now - startTime);
+
+    document.getElementById("workingSection").classList.add("hidden");
+    document.getElementById("resultSection").classList.remove("hidden");
+
+    document.getElementById("finalTime").innerText =
+        `Total Time Worked: ${diff.getUTCHours()}h ${diff.getUTCMinutes()}m ${diff.getUTCSeconds()}s`;
+}
+
+</script>
+
+</body>
+</html>
